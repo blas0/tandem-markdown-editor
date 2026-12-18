@@ -27,7 +27,7 @@ bun run dev
 
 ## Checks
 
-`bun run validate` runs the local gate on Node 26.13.0, the version the app bundles. `.nvmrc` names it: run `nvm install` once, and validation finds it even when your shell uses another Node. The individual checks are also available:
+Tandem ships no Node runtime. The app, `bun run dev` and `bun run validate` all run on the Mac's Homebrew Node (`/opt/homebrew/bin/node`, or `TANDEM_NODE` when set), which must be Node 24 or later: `brew install node`. Homebrew keeps it patched, so a Node security fix needs no Tandem rebuild. The individual checks are also available:
 
 ```sh
 bun run typecheck

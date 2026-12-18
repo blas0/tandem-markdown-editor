@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { generateProtocol } from './generate-protocol';
+import { checkedAppNode } from './node-runtime';
 
 const root = new URL('..', import.meta.url).pathname;
 process.chdir(root);
@@ -11,7 +12,7 @@ const result = await Bun.build({
   outdir: '.tandem-dev',
   naming: 'helper.mjs',
   target: 'node',
-  external: ['better-sqlite3', '@anthropic-ai/claude-agent-sdk'],
+  external: ['@anthropic-ai/claude-agent-sdk'],
 });
 if (!result.success) {
   console.error(result.logs);
@@ -21,7 +22,7 @@ const vite = Bun.spawn(['bun', 'run', 'dev:web'], { stdout: 'inherit', stderr: '
 const desktop = Bun.spawn(['bun', 'run', 'dev:desktop'], {
   stdout: 'inherit',
   stderr: 'inherit',
-  env: { ...process.env, TANDEM_NODE: Bun.which('node') ?? '/opt/homebrew/bin/node' },
+  env: { ...process.env, TANDEM_NODE: checkedAppNode().node },
 });
 function stop() {
   vite.kill();

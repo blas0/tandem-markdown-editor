@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { chmod, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { generateProtocol } from './generate-protocol';
 
@@ -18,7 +17,7 @@ const built = await Bun.build({
   outdir: root,
   naming: 'helper.mjs',
   target: 'node',
-  external: ['better-sqlite3', '@anthropic-ai/claude-agent-sdk'],
+  external: ['@anthropic-ai/claude-agent-sdk'],
 });
 if (!built.success) throw new Error(built.logs.join('\n'));
 // Use the same locked production graph as development, including native addon ABI dependencies.
@@ -36,34 +35,6 @@ await run([
   '--frozen-lockfile',
   '--ignore-scripts',
 ]);
-// better-sqlite3 13 ships its native prebuilds in the locked package.
-// A clean install has no local build directory to copy.
-// Official Node archive pinned to the ABI used by the native SQLite binding.
-// .nvmrc names the version, so tests run on the same Node the app ships.
-if (process.arch !== 'arm64' || process.platform !== 'darwin')
-  throw new Error('This build currently targets Apple Silicon Macs');
-const version = (await readFile('.nvmrc', 'utf8')).trim(),
-  archive = `node-v${version}-darwin-arm64.tar.gz`,
-  expected = 'd38bd5e5a2ddce6bbb5ce45e46e208337da4d51fffe611e567fd32073d6439f6';
-await mkdir('.tandem-dev', { recursive: true });
-const cached = join('.tandem-dev', archive);
-let bytes: Buffer;
-try {
-  bytes = await readFile(cached);
-} catch {
-  const response = await fetch(`https://nodejs.org/dist/v${version}/${archive}`);
-  if (!response.ok) throw new Error('Could not download the bundled Node runtime');
-  bytes = Buffer.from(await response.arrayBuffer());
-  await writeFile(cached, bytes);
-}
-if (createHash('sha256').update(bytes).digest('hex') !== expected)
-  throw new Error('Node runtime checksum does not match');
-await mkdir(join(root, 'node'), { recursive: true });
-await run(['/usr/bin/tar', '-xzf', cached, '--strip-components=1', '-C', join(root, 'node')]);
-await chmod(join(root, 'node/bin/node'), 0o755);
-await run([
-  join(root, 'node/bin/node'),
-  '-e',
-  `const DB=require('./${root}/node_modules/better-sqlite3');const db=new DB(':memory:');if(db.prepare('select 1 as ok').get().ok!==1)process.exit(1);db.close()`,
-]);
-console.log('Frontend and bundled local runtime are ready.');
+// Earlier builds bundled Node here. The app now runs on the Mac's Homebrew Node.
+await rm(join(root, 'node'), { recursive: true, force: true });
+console.log('Frontend and helper are ready.');

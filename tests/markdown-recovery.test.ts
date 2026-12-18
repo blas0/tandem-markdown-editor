@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyContent } from '../packages/contracts';
 import { asNode, astFor, markdown, plainText, sourceFor } from '../packages/document';
@@ -12,6 +11,7 @@ import { Files } from '../packages/files';
 import { LinkedFiles } from '../packages/files/linked-files';
 import { Store } from '../packages/persistence';
 import { SearchIndex } from '../packages/persistence/search';
+import { Sqlite } from '../packages/persistence/sqlite';
 
 const image = '![Island](./island.png)';
 const source = `${image} A rainy pixel art island with a glowing tree.`;
@@ -137,7 +137,7 @@ describe('saved Markdown source', () => {
       linkedRevision: -1,
     });
     initial.close();
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     const row = sql.prepare('SELECT snapshot FROM documents WHERE id=?').get(doc.id) as {
       snapshot: string;
     };
@@ -173,7 +173,7 @@ describe('saved Markdown source', () => {
       await links.close();
       files.dispose();
       store.close();
-      const retained = new Database(path);
+      const retained = new Sqlite(path);
       expect(retained.prepare('SELECT snapshot FROM documents WHERE id=?').get(doc.id)).toEqual({
         snapshot: evidence,
       });
@@ -188,7 +188,7 @@ describe('saved Markdown source', () => {
     const initial = new Store(path);
     const doc = initial.create();
     initial.close();
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     sql.prepare('UPDATE documents SET snapshot=? WHERE id=?').run(snapshot, doc.id);
     sql.close();
     const store = new Store(path);
@@ -200,7 +200,7 @@ describe('saved Markdown source', () => {
     } finally {
       const recovered = store.open(doc.id).recoveryReadOnly;
       store.close();
-      const retained = new Database(path);
+      const retained = new Sqlite(path);
       if (recovered)
         expect(retained.prepare('SELECT snapshot FROM documents WHERE id=?').get(doc.id)).toEqual({
           snapshot,

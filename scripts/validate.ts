@@ -1,4 +1,4 @@
-import { pinnedNodeBin, pinnedNodeVersion } from './node-runtime';
+import { checkedAppNode } from './node-runtime';
 import { recordValidatedTree, workingTree } from './validated-tree';
 import { parseValidationMode, runValidation } from './validation';
 
@@ -8,10 +8,9 @@ if (mode === 'full' && (process.platform !== 'darwin' || process.arch !== 'arm64
 }
 process.chdir(new URL('..', import.meta.url).pathname);
 console.log(`Tandem validation: ${mode}`);
-const nodeVersion = pinnedNodeVersion();
-const nodeBin = pinnedNodeBin(nodeVersion);
-const PATH = nodeBin ? `${nodeBin}:${process.env.PATH ?? ''}` : process.env.PATH;
-console.log(`Node ${nodeVersion}${nodeBin ? ` from ${nodeBin}` : ''}`);
+const { node, bin, version } = checkedAppNode();
+const PATH = `${bin}:${process.env.PATH ?? ''}`;
+console.log(`Node ${version} from ${node}`);
 const tree = mode === 'full' ? workingTree() : null;
 await runValidation(mode, async (step) => {
   const started = Date.now();

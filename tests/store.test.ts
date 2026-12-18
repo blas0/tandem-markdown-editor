@@ -1,11 +1,11 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { emptyContent } from '../packages/contracts';
 import { unitsFor } from '../packages/document';
 import { Store } from '../packages/persistence';
+import { Sqlite } from '../packages/persistence/sqlite';
 
 describe('durable document journal', () => {
   it.each([
@@ -33,7 +33,7 @@ describe('durable document journal', () => {
       content: emptyContent(),
     });
     store.close();
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     const row = sql.prepare('SELECT metadata FROM documents WHERE id=?').get(doc.id) as {
       metadata: string;
     };
@@ -68,11 +68,11 @@ describe('durable document journal', () => {
   });
   it('does not rewrite a library created by a newer application version', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'tandem-newer-')), 'library.db');
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     sql.pragma('user_version=99');
     sql.close();
     expect(() => new Store(path)).toThrow('newer');
-    const preserved = new Database(path);
+    const preserved = new Sqlite(path);
     expect(preserved.pragma('user_version', { simple: true })).toBe(99);
     preserved.close();
   });
@@ -83,7 +83,7 @@ describe('durable document journal', () => {
       content: { ...emptyContent(), mode: 'markdown', markdown: 'Original text' },
     });
     s.close();
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     const row = sql.prepare('SELECT snapshot FROM documents WHERE id=?').get(d.id) as {
       snapshot: string;
     };
@@ -340,7 +340,7 @@ it('ignores legacy naming settings and persists enabled review models across reo
   const store = new Store(path);
   store.savePreferences({ enabledModels: { codex: ['gpt-6-astra'], claude: [] } });
   store.close();
-  const db = new Database(path);
+  const db = new Sqlite(path);
   const saved = JSON.parse(
     (db.prepare("SELECT value FROM preferences WHERE key='app'").get() as { value: string }).value,
   );
@@ -387,7 +387,7 @@ describe('documents whose snapshot cannot be verified', () => {
       content: { ...emptyContent(), mode: 'markdown', markdown: 'Original text.' },
     });
     store.close();
-    const sql = new Database(path);
+    const sql = new Sqlite(path);
     const row = sql.prepare('SELECT snapshot FROM documents WHERE id=?').get(doc.id) as {
       snapshot: string;
     };

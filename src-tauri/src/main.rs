@@ -139,30 +139,29 @@ impl Helper {
     fn start(app: &tauri::AppHandle) -> Result<Self, String> {
         let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        let (node, entry) = if cfg!(debug_assertions) {
-            (
-                std::env::var("TANDEM_NODE").unwrap_or_else(|_| "/opt/homebrew/bin/node".into()),
-                format!("{}/../.tandem-dev/helper.mjs", env!("CARGO_MANIFEST_DIR")),
-            )
+        // The helper runs on the Mac's Homebrew Node, kept current by Homebrew; Tandem ships none.
+        let node =
+            std::env::var("TANDEM_NODE").unwrap_or_else(|_| "/opt/homebrew/bin/node".into());
+        let entry = if cfg!(debug_assertions) {
+            format!("{}/../.tandem-dev/helper.mjs", env!("CARGO_MANIFEST_DIR"))
         } else {
-            let r = app
-                .path()
+            app.path()
                 .resource_dir()
                 .map_err(|e| e.to_string())?
-                .join("resources");
-            (
-                r.join("node/bin/node").to_string_lossy().into(),
-                r.join("helper.mjs").to_string_lossy().into(),
-            )
+                .join("resources/helper.mjs")
+                .to_string_lossy()
+                .into()
         };
-        let mut child = Command::new(node)
+        let mut child = Command::new(&node)
             .arg(entry)
             .arg(root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Could not start the local library: {e}"))?;
+            .map_err(|e| {
+                format!("Could not start the local library with Node at {node} ({e}). Install it with `brew install node`.")
+            })?;
         let input = child.stdin.take().ok_or("Missing helper input")?;
         let output = child.stdout.take().ok_or("Missing helper output")?;
         let replies: Replies = Arc::new(Mutex::new(HashMap::new()));
