@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
   type AppEvent,
   type Cadence,
@@ -31,6 +29,7 @@ import {
   verifySavedContent,
 } from '../document/legacy';
 import * as tables from './schema';
+import { drizzleOn, Sqlite } from './sqlite';
 
 type Coverage = { firstDone: boolean; units: Unit[] };
 const workspaceOrder = (
@@ -109,7 +108,7 @@ function requireWritable(doc: Document) {
     );
 }
 export class Store {
-  readonly sql: Database.Database;
+  readonly sql: Sqlite;
   readonly db;
   private cache = new Map<string, Document>();
   private pendingOperations = new Map<string, { signature: string; result: Promise<unknown> }>();
@@ -283,14 +282,14 @@ export class Store {
   onEvent: (event: AppEvent) => void = () => {};
   constructor(readonly path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-    this.sql = new Database(path);
+    this.sql = new Sqlite(path);
     if (Number(this.sql.pragma('user_version', { simple: true })) > 1) {
       this.sql.close();
       throw new Error(
         'This library was created by a newer version of Tandem. Open it with that version.',
       );
     }
-    this.db = drizzle(this.sql, { schema: tables });
+    this.db = drizzleOn(this.sql, tables);
     this.sql.pragma('journal_mode = WAL');
     this.sql.pragma('synchronous = FULL');
     this.sql.pragma('foreign_keys = ON');

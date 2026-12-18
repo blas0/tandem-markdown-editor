@@ -14,7 +14,6 @@ it('recovers a committed edit after SIGKILL and safely replays its lost acknowle
     'build',
     'apps/helper/main.ts',
     '--target=node',
-    '--external=better-sqlite3',
     '--external=@anthropic-ai/claude-agent-sdk',
     `--outfile=${entry}`,
   ]);
